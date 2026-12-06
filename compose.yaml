@@ -5,7 +5,7 @@ services:
       dockerfile: Dockerfile
     container_name: rantai-kata
     ports:
-      - "3000:3000"
+      - "${APP_PORT:-3000}:3000"
     environment:
       - NODE_ENV=production
       - NEXT_TELEMETRY_DISABLED=1
@@ -22,7 +22,7 @@ services:
     profiles: ["dev"]
     working_dir: /app
     ports:
-      - "3000:3000"
+      - "${APP_PORT:-3000}:3000"
     volumes:
       - .:/app
       - /app/node_modules
