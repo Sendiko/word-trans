@@ -1,26 +1,63 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-accent: #D99B26;
+  --color-success: #1F6E43;
+  --color-on-success: #FFFFFF;
+
+  --color-light-primary: #973311;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #B84A27;
+  --color-light-on-primary-container: #FFECE7;
+
+  --color-light-secondary: #7F5700;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #FDBA45;
+  --color-light-on-secondary-container: #432C00;
+
+  --color-light-tertiary: #005C7A;
+  --color-light-on-tertiary: #FFFFFF;
+  --color-light-tertiary-container: #00769B;
+  --color-light-on-tertiary-container: #E1F3FF;
+
+  --color-light-error: #BA1A1A;
+  --color-light-on-error: #FFFFFF;
+  --color-light-error-container: #FFDAD6;
+  --color-light-on-error-container: #93000A;
+
+  --color-light-background: #F8F9FA;
+  --color-light-on-background: #191C1D;
+  --color-light-surface: #F8F9FA;
+  --color-light-surface-dim: #D9DADB;
+  --color-light-surface-bright: #FFFFFF;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #F3F4F5;
+  --color-light-surface-container: #EDEEEF;
+  --color-light-surface-container-high: #E7E8E9;
+  --color-light-surface-container-highest: #E1E3E4;
+  --color-light-on-surface: #191C1D;
+  --color-light-surface-variant: #FCDCD3;
+  --color-light-on-surface-variant: #57423C;
+  --color-light-outline: #8B716A;
+  --color-light-outline-variant: #DEC0B8;
+  --color-light-ink-border: #191C1D;
+
+  --font-display: var(--font-bricolage), sans-serif;
+  --font-headline: var(--font-bricolage), sans-serif;
+  --font-title: var(--font-inter), sans-serif;
+  --font-body: var(--font-inter), sans-serif;
+  --font-label: var(--font-inter), sans-serif;
+  --font-mono: var(--font-space-mono), monospace;
+
+  --radius-sm: 8px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    background-color: #F8F9FA;
+    color: #191C1D;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }
