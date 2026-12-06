@@ -32,6 +32,7 @@ interface GameplayScreenProps {
   onSelectLang: (lang: Language) => void;
   onSelectLength: (len: WordLength) => void;
   onNextPuzzle: () => void;
+  onComplete: (completedChain: string[]) => void;
   onOpenRules: () => void;
 }
 
@@ -43,6 +44,7 @@ export function GameplayScreen({
   onSelectLang,
   onSelectLength,
   onNextPuzzle,
+  onComplete,
   onOpenRules,
 }: GameplayScreenProps) {
   const copy = UI_COPY[lang];
@@ -135,6 +137,9 @@ export function GameplayScreen({
 
     if (nextWord === puzzle.target) {
       setFeedback({ type: "success", text: copy.solvedMsg });
+      setTimeout(() => {
+        onComplete(updated);
+      }, 350);
     } else {
       setFeedback(null);
       focusInput();
