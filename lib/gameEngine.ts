@@ -65,6 +65,11 @@ export interface UICopy {
   hintLabel: string;
   hintShortLabel: string;
   newPuzzleLabel: string;
+  unsolvableLabel: string;
+  unsolvableShortLabel: string;
+  checkingSolvableLabel: string;
+  actuallySolvableMsg: (steps: number, nextWord: string | null) => string;
+  confirmedUnsolvableMsg: string;
   errLength: (n: number) => string;
   errOneLetter: string;
   errNotInDict: string;
@@ -113,6 +118,15 @@ export const UI_COPY: Record<Language, UICopy> = {
     hintLabel: "Suggest Next Word",
     hintShortLabel: "Hint",
     newPuzzleLabel: "New Puzzle",
+    unsolvableLabel: "Report Unsolvable",
+    unsolvableShortLabel: "Unsolvable",
+    checkingSolvableLabel: "Checking path...",
+    actuallySolvableMsg: (steps, nextWord) =>
+      nextWord
+        ? `Actually solvable! A path exists in ${steps} steps (try "${nextWord}" next).`
+        : `Actually solvable! A valid word path exists in ${steps} steps.`,
+    confirmedUnsolvableMsg:
+      "Confirmed unsolvable — no valid path found. Pick a new puzzle!",
     errLength: (n) => `Word must be ${n} letters.`,
     errOneLetter: "Change exactly one letter from the last word.",
     errNotInDict: "Not recognized in dictionary — try another word.",
@@ -167,6 +181,15 @@ export const UI_COPY: Record<Language, UICopy> = {
     hintLabel: "Petunjuk Kata",
     hintShortLabel: "Petunjuk",
     newPuzzleLabel: "Soal Baru",
+    unsolvableLabel: "Laporkan Buntu",
+    unsolvableShortLabel: "Buntu",
+    checkingSolvableLabel: "Memeriksa jalur...",
+    actuallySolvableMsg: (steps, nextWord) =>
+      nextWord
+        ? `Sebenarnya bisa diselesaikan! Ada jalur ${steps} langkah (coba "${nextWord}").`
+        : `Sebenarnya bisa diselesaikan! Ada jalur kata dalam ${steps} langkah.`,
+    confirmedUnsolvableMsg:
+      "Terbukti buntu — tidak ada jalur kata yang valid. Coba soal baru!",
     errLength: (n) => `Kata harus terdiri dari ${n} huruf.`,
     errOneLetter: "Ubah tepat satu huruf dari kata sebelumnya.",
     errNotInDict: "Kata tidak ditemukan di kamus — coba kata lain.",
@@ -266,4 +289,28 @@ export async function fetchHintApi(
     // Ignore
   }
   return null;
+}
+
+export interface SolvableCheckResult {
+  solvable: boolean;
+  steps: number;
+  nextWord: string | null;
+}
+
+export async function checkSolvableApi(
+  lang: Language,
+  current: string,
+  target: string
+): Promise<SolvableCheckResult> {
+  try {
+    const res = await fetch(
+      `/api/word/check-solvable?lang=${encodeURIComponent(lang)}&current=${encodeURIComponent(current)}&target=${encodeURIComponent(target)}`
+    );
+    if (res.ok) {
+      return (await res.json()) as SolvableCheckResult;
+    }
+  } catch {
+    // Ignore
+  }
+  return { solvable: false, steps: 0, nextWord: null };
 }

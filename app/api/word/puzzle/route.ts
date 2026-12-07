@@ -2,46 +2,29 @@ import { NextResponse } from "next/server";
 
 type WordLength = 4 | 5 | 6 | 7;
 
-const ENG_FALLBACK: Record<WordLength, Array<{ start: string; target: string; path: string[] }>> = {
-  4: [
-    { start: "PLAY", target: "THUS", path: ["PLAY", "SLAY", "SHAY", "SHAG", "SHUG", "THUG", "THUS"] },
-    { start: "COLD", target: "WARM", path: ["COLD", "WOLD", "WORD", "WARD", "WARM"] },
-    { start: "WORD", target: "GAME", path: ["WORD", "WARD", "WARE", "GARE", "GAME"] },
-  ],
-  5: [
-    { start: "STONE", target: "MONEY", path: ["STONE", "SHONE", "PHONE"] },
-    { start: "SHORE", target: "PLANE", path: ["SHORE", "SHARE", "SLARE", "SLANE", "PLANE"] },
-  ],
-  6: [
-    { start: "BRIGHT", target: "FLIGHT", path: ["BRIGHT", "FRIGHT", "FLIGHT"] },
-    { start: "SPRING", target: "STRONG", path: ["SPRING", "STRING", "STRONG"] },
-  ],
-  7: [
-    { start: "RUNNING", target: "WALKING", path: ["RUNNING", "CUNNING", "CANNING", "CANTING", "CASTING", "CASKING", "CALKING", "WALKING"] },
-    { start: "FALLING", target: "CALLING", path: ["FALLING", "CALLING"] },
-  ],
+const ENG_POOL: Record<WordLength, string[]> = {
+  4: ["PLAY", "THUS", "COLD", "WARM", "WORD", "GAME", "STAR", "MOON", "BOOK", "TIME", "FIRE", "WIND"],
+  5: ["STONE", "MONEY", "HEART", "PEACE", "SHORE", "PLANE", "LIGHT", "NIGHT", "CLOUD", "BRAIN"],
+  6: ["BRIGHT", "FLIGHT", "SPRING", "STRONG", "CHARGE", "CHANGE", "PLANET", "GARDEN", "SILVER"],
+  7: ["RUNNING", "WALKING", "FALLING", "CALLING", "MARKING", "PARKING", "MORNING", "JOURNEY"],
 };
 
-const IND_PUZZLES: Record<WordLength, Array<{ start: string; target: string; path: string[] }>> = {
+const IND_POOL: Record<WordLength, string[]> = {
   4: [
-    { start: "KATA", target: "BUKU", path: ["KATA", "BATA", "BATU", "BAKU", "BUKU"] },
-    { start: "PAGI", target: "HARI", path: ["PAGI", "BAGI", "BARI", "HARI"] },
-    { start: "MATA", target: "BOLA", path: ["MATA", "KATA", "KOTA", "KOLA", "BOLA"] },
+    "KATA", "BUKU", "PAGI", "HARI", "MATA", "BOLA", "RASA", "KOTA", "GULA", "DUKA",
+    "LAKU", "BARU", "BIRU", "JARI", "TARI", "KAIN", "LAIN", "NAMA", "SAMA", "KACA",
   ],
   5: [
-    { start: "BUBUR", target: "JALUR", path: ["BUBUR", "SUBUR", "SABUR", "SALUR", "JALUR"] },
-    { start: "BARAT", target: "SURAT", path: ["BARAT", "SARAT", "SURAT"] },
-    { start: "MARAH", target: "CERAH", path: ["MARAH", "MERAH", "CERAH"] },
+    "BUBUR", "JALUR", "BARAT", "SURAT", "MARAH", "CERAH", "TANAH", "MALAM", "JALAN",
+    "BULAN", "HUTAN", "KASIH", "PUTIH", "RUMAH", "SINAR", "PASAR", "PAGAR", "SEGAR",
   ],
   6: [
-    { start: "BARANG", target: "TERANG", path: ["BARANG", "TARANG", "TERANG"] },
-    { start: "KARANG", target: "PERANG", path: ["KARANG", "PARANG", "PERANG"] },
-    { start: "LENTAS", target: "RANTAS", path: ["LENTAS", "PENTAS", "PANTAS", "RANTAS"] },
+    "BARANG", "TERANG", "KARANG", "PERANG", "LENTAS", "RANTAS", "SERING", "KERING",
+    "MIRING", "PIRING", "PELITA", "CERITA", "BERITA", "CAHAYA", "BAHAYA", "KERTAS",
   ],
   7: [
-    { start: "BERLAKU", target: "BERBUKU", path: ["BERLAKU", "BERBAKU", "BERBUKU"] },
-    { start: "BERKATA", target: "BERMATA", path: ["BERKATA", "BERMATA"] },
-    { start: "BERMAIN", target: "BERLAIN", path: ["BERMAIN", "BERLAIN"] },
+    "BERLAKU", "BERBUKU", "BERKATA", "BERMATA", "BERMAIN", "BERLAIN", "BERLARI",
+    "BERSAMA", "BERBUAT", "SAHABAT", "KERABAT", "MELUKIS", "MENULIS", "MEMILIH",
   ],
 };
 
@@ -55,65 +38,65 @@ function getFreq(item: DatamuseWord): number {
   return fTag ? Number(fTag.slice(2)) : 0;
 }
 
-async function generateEnglishRandomWalk(length: WordLength) {
+function pickTwoDistinct(words: string[]): [string, string] {
+  const idxA = Math.floor(Math.random() * words.length);
+  let idxB = Math.floor(Math.random() * words.length);
+  while (idxB === idxA && words.length > 1) {
+    idxB = Math.floor(Math.random() * words.length);
+  }
+  return [words[idxA], words[idxB]];
+}
+
+async function pickRandomEnglishPair(length: WordLength) {
   const pattern = "?".repeat(length);
-  const seedRes = await fetch(
-    `https://api.datamuse.com/words?sp=${pattern}&md=f&max=80`,
+  const res = await fetch(
+    `https://api.datamuse.com/words?sp=${pattern}&md=f&max=250`,
     { signal: AbortSignal.timeout(4000) }
   );
-  if (!seedRes.ok) return null;
+  if (!res.ok) return null;
 
-  const seedRaw = (await seedRes.json()) as DatamuseWord[];
-  const candidates = seedRaw
+  const raw = (await res.json()) as DatamuseWord[];
+  const candidates = raw
     .filter((w) => /^[a-z]+$/.test(w.word) && w.word.length === length && getFreq(w) >= 2)
     .map((w) => w.word.toUpperCase());
 
-  if (candidates.length === 0) return null;
+  if (candidates.length < 2) return null;
+  const [start, target] = pickTwoDistinct(candidates);
+  return { start, target, path: [], source: "datamuse-random" };
+}
 
-  const start = candidates[Math.floor(Math.random() * candidates.length)];
-  const path = [start];
-  const visited = new Set<string>([start]);
-  const targetHops = length <= 5 ? 4 : 3;
-
-  for (let hop = 0; hop < targetHops; hop++) {
-    const current = path[path.length - 1];
-    const indices = Array.from({ length }, (_, idx) => idx).sort(() => Math.random() - 0.5);
-    let nextWord: string | null = null;
-
-    for (const pos of indices.slice(0, 3)) {
-      const wildcard = `${current.slice(0, pos)}?${current.slice(pos + 1)}`.toLowerCase();
-      const res = await fetch(
-        `https://api.datamuse.com/words?sp=${wildcard}&md=f&max=25`,
-        { signal: AbortSignal.timeout(3000) }
-      );
-      if (!res.ok) continue;
-      const neighbors = ((await res.json()) as DatamuseWord[])
-        .filter(
-          (w) =>
-            /^[a-z]+$/.test(w.word) &&
-            w.word.length === length &&
-            getFreq(w) >= 1.5 &&
-            !visited.has(w.word.toUpperCase())
-        )
-        .map((w) => w.word.toUpperCase());
-
-      if (neighbors.length > 0) {
-        nextWord = neighbors[Math.floor(Math.random() * neighbors.length)];
-        break;
+async function pickRandomIndonesianPair(length: WordLength) {
+  const found = new Set<string>();
+  try {
+    const res = await fetch(
+      `https://id.wiktionary.org/w/api.php?action=query&list=random&rnnamespace=0&rnlimit=50&format=json`,
+      {
+        headers: { "User-Agent": "RantaiKataGame/1.0" },
+        signal: AbortSignal.timeout(3500),
+      }
+    );
+    if (res.ok) {
+      const data = (await res.json()) as {
+        query?: { random?: Array<{ title: string }> };
+      };
+      for (const item of data.query?.random ?? []) {
+        const clean = item.title.trim();
+        if (/^[a-z]+$/.test(clean) && clean.length === length) {
+          found.add(clean.toUpperCase());
+        }
       }
     }
-
-    if (!nextWord) break;
-    visited.add(nextWord);
-    path.push(nextWord);
+  } catch {
+    // Fall back to IND_POOL
   }
 
-  if (path.length < 3) return null;
+  const pool = found.size >= 2 ? Array.from(found) : IND_POOL[length];
+  const [start, target] = pickTwoDistinct(pool);
   return {
-    start: path[0],
-    target: path[path.length - 1],
-    path,
-    source: "datamuse",
+    start,
+    target,
+    path: [],
+    source: found.size >= 2 ? "wiktionary-random" : "ind-pool-random",
   };
 }
 
@@ -126,20 +109,15 @@ export async function GET(request: Request) {
 
   if (lang === "eng") {
     try {
-      const generated = await generateEnglishRandomWalk(length);
-      if (generated) {
-        return NextResponse.json(generated);
-      }
+      const pair = await pickRandomEnglishPair(length);
+      if (pair) return NextResponse.json(pair);
     } catch {
-      // Fall back to curated English puzzles
+      // Fall back to ENG_POOL
     }
-
-    const fallbackList = ENG_FALLBACK[length];
-    const picked = fallbackList[Math.floor(Math.random() * fallbackList.length)];
-    return NextResponse.json({ ...picked, source: "fallback" });
+    const [start, target] = pickTwoDistinct(ENG_POOL[length]);
+    return NextResponse.json({ start, target, path: [], source: "fallback-random" });
   }
 
-  const indList = IND_PUZZLES[length];
-  const picked = indList[Math.floor(Math.random() * indList.length)];
-  return NextResponse.json({ ...picked, source: "curated-ind" });
+  const indPair = await pickRandomIndonesianPair(length);
+  return NextResponse.json(indPair);
 }

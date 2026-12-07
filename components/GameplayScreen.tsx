@@ -12,10 +12,12 @@ import {
   validateWordApi,
   fetchRandomPuzzle,
   fetchHintApi,
+  checkSolvableApi,
 } from "@/lib/gameEngine";
 import {
   ArrowBackIcon,
   ArrowForwardIcon,
+  FlagIcon,
   HelpIcon,
   LightbulbIcon,
   RefreshIcon,
@@ -60,11 +62,16 @@ export function GameplayScreen({
   const [inputVal, setInputVal] = useState("");
   const [isChecking, setIsChecking] = useState(false);
   const [isHintLoading, setIsHintLoading] = useState(false);
+  const [isCheckingSolvable, setIsCheckingSolvable] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "error" | "success";
     text: string;
   } | null>(null);
   const [hintText, setHintText] = useState<string | null>(null);
+  const [solvableNotice, setSolvableNotice] = useState<{
+    solvable: boolean;
+    text: string;
+  } | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -74,6 +81,7 @@ export function GameplayScreen({
       setLoadingPuzzle(true);
       setFeedback(null);
       setHintText(null);
+      setSolvableNotice(null);
       setInputVal("");
       const next = await fetchRandomPuzzle(lang, wordLength);
       if (!cancelled) {
@@ -134,6 +142,7 @@ export function GameplayScreen({
     setChain(updated);
     setInputVal("");
     setHintText(null);
+    setSolvableNotice(null);
 
     if (nextWord === puzzle.target) {
       setFeedback({ type: "success", text: copy.solvedMsg });
@@ -151,6 +160,7 @@ export function GameplayScreen({
     setChain((prev) => prev.slice(0, -1));
     setFeedback(null);
     setHintText(null);
+    setSolvableNotice(null);
     inputRef.current?.focus();
   }
 
@@ -160,6 +170,7 @@ export function GameplayScreen({
     setInputVal("");
     setFeedback(null);
     setHintText(null);
+    setSolvableNotice(null);
     inputRef.current?.focus();
   }
 
@@ -178,6 +189,26 @@ export function GameplayScreen({
       setHintText(`${copy.hintPrefix} ${suggestion}`);
     } else {
       setHintText(copy.hintFallback);
+    }
+  }
+
+  async function handleReportUnsolvable() {
+    if (isSolved || isCheckingSolvable || loadingPuzzle) return;
+    setIsCheckingSolvable(true);
+    setSolvableNotice(null);
+    const result = await checkSolvableApi(lang, lastWord, puzzle.target);
+    setIsCheckingSolvable(false);
+
+    if (result.solvable) {
+      setSolvableNotice({
+        solvable: true,
+        text: copy.actuallySolvableMsg(result.steps, result.nextWord),
+      });
+    } else {
+      setSolvableNotice({
+        solvable: false,
+        text: copy.confirmedUnsolvableMsg,
+      });
     }
   }
 
@@ -325,9 +356,26 @@ export function GameplayScreen({
                     {loadingPuzzle ? "..." : `${puzzle.start} → ${puzzle.target}`}
                   </span>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-light-surface-container-low text-light-on-surface-variant border-2 border-light-outline-variant font-label text-[12px] leading-4 font-semibold shrink-0">
-                  {wordLength} {copy.unitShort}
-                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="px-2.5 py-1 rounded-full bg-light-surface-container-low text-light-on-surface-variant border-2 border-light-outline-variant font-label text-[12px] leading-4 font-semibold">
+                    {wordLength} {copy.unitShort}
+                  </span>
+                  {!isSolved && (
+                    <button
+                      type="button"
+                      onClick={handleReportUnsolvable}
+                      disabled={loadingPuzzle || isCheckingSolvable}
+                      title={copy.unsolvableLabel}
+                      aria-label={copy.unsolvableLabel}
+                      className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container-low text-light-on-surface-variant border-2 border-light-outline-variant hover:border-light-primary hover:text-light-primary font-label text-[12px] leading-4 font-semibold disabled:opacity-50"
+                    >
+                      <FlagIcon className="w-3.5 h-3.5" />
+                      <span>
+                        {isCheckingSolvable ? "..." : copy.unsolvableShortLabel}
+                      </span>
+                    </button>
+                  )}
+                </div>
               </header>
 
               {/* Word Chain Steps */}
@@ -518,17 +566,58 @@ export function GameplayScreen({
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={onNextPuzzle}
-                disabled={loadingPuzzle}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border-2 border-light-outline-variant hover:bg-light-surface-container-low transition-colors disabled:opacity-50"
-              >
-                <ShuffleIcon className="w-4 h-4" />
-                <span className="font-label text-[13px] font-semibold">
-                  {copy.newPuzzleLabel}
-                </span>
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={onNextPuzzle}
+                  disabled={loadingPuzzle}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border-2 border-light-outline-variant hover:bg-light-surface-container-low transition-colors disabled:opacity-50"
+                >
+                  <ShuffleIcon className="w-4 h-4" />
+                  <span className="font-label text-[13px] font-semibold">
+                    {copy.newPuzzleLabel}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleReportUnsolvable}
+                  disabled={isSolved || isCheckingSolvable || loadingPuzzle}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border-2 border-light-outline-variant hover:border-light-primary hover:text-light-primary transition-colors disabled:opacity-45"
+                >
+                  <FlagIcon className="w-4 h-4" />
+                  <span className="font-label text-[13px] font-semibold">
+                    {isCheckingSolvable
+                      ? copy.checkingSolvableLabel
+                      : copy.unsolvableShortLabel}
+                  </span>
+                </button>
+              </div>
+
+              {solvableNotice && (
+                <div
+                  role="status"
+                  className={`p-3.5 rounded-md border-2 flex flex-col gap-2 ${
+                    solvableNotice.solvable
+                      ? "bg-light-secondary-container/25 border-light-secondary text-light-on-surface"
+                      : "bg-light-error-container/40 border-light-error text-light-on-surface"
+                  }`}
+                >
+                  <p className="font-body text-[13px] leading-5 font-semibold">
+                    {solvableNotice.text}
+                  </p>
+                  {!solvableNotice.solvable && (
+                    <button
+                      type="button"
+                      onClick={onNextPuzzle}
+                      className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-light-primary text-light-on-primary border-2 border-light-ink-border font-label text-[12px] font-semibold"
+                    >
+                      <ShuffleIcon className="w-3.5 h-3.5" />
+                      {copy.newPuzzleLabel}
+                    </button>
+                  )}
+                </div>
+              )}
 
               {hintText && (
                 <div className="p-4 rounded-md bg-light-surface-container-low border-2 border-light-outline-variant">
@@ -544,6 +633,31 @@ export function GameplayScreen({
 
       {/* Mobile-only Bottom Utility Controls */}
       <footer className="flex lg:hidden flex-col gap-2">
+        {solvableNotice && (
+          <div
+            role="status"
+            className={`p-3 rounded-md border-2 flex flex-col items-center gap-2 text-center ${
+              solvableNotice.solvable
+                ? "bg-light-secondary-container/25 border-light-secondary text-light-on-surface"
+                : "bg-light-error-container/40 border-light-error text-light-on-surface"
+            }`}
+          >
+            <p className="font-body text-[13px] leading-5 font-semibold">
+              {solvableNotice.text}
+            </p>
+            {!solvableNotice.solvable && (
+              <button
+                type="button"
+                onClick={onNextPuzzle}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-light-primary text-light-on-primary border-2 border-light-ink-border font-label text-[12px] font-semibold"
+              >
+                <ShuffleIcon className="w-3.5 h-3.5" />
+                {copy.newPuzzleLabel}
+              </button>
+            )}
+          </div>
+        )}
+
         {hintText && (
           <div className="p-3 rounded-md bg-light-surface-container-low border-2 border-light-outline-variant">
             <p className="font-body text-[13px] leading-5 font-semibold text-light-on-surface text-center">
